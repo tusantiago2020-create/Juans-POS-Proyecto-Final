@@ -10,7 +10,7 @@ public final class Solicitudes {
   String proveedor, @NotNull @DecimalMin("0.00") BigDecimal precioCompra,
   @NotNull @DecimalMin("0.01") BigDecimal precioVenta, @Min(0) int stockActual,
   @Min(0) int stockMinimo, LocalDate fechaVencimiento) {}
- public record ClienteDTO(@NotBlank @Pattern(regexp="[0-9]{8}") String dni, @NotBlank String nombres,
+ public record ClienteDTO(@NotBlank @Pattern(regexp="(?:[0-9]{8}|[0-9]{11})") String dni, @NotBlank String nombres,
   String telefono, @NotNull @DecimalMin("0.00") BigDecimal limiteCredito, boolean habilitadoFiado) {}
  public record Item(@NotNull Long productoId, @Min(1) int cantidad) {}
  public record VentaDTO(@NotBlank String tipoPago, Long clienteId,

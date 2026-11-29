@@ -49,7 +49,7 @@ function render(){
   const p=data.productos.find(t=>t.id===a.idProducto);
   return [esc(p?.nombre||('Producto #'+a.idProducto)),esc(a.tipo),esc(a.mensaje),a.estado==='PENDIENTE'?'<span class="tag warn">Pendiente</span>':'<span class="tag">Atendida</span>',a.estado==='PENDIENTE'?`<button class="mini-button" data-attend="${a.id}">Atender</button>`:'—'];
  }));
- $('#tablaClientes').innerHTML=table(['Cliente','DNI','Límite','Deuda','Fiado','Acciones'],data.clientes.map(c=>[
+ $('#tablaClientes').innerHTML=table(['Cliente','Documento','Límite','Deuda','Fiado','Acciones'],data.clientes.map(c=>[
   esc(c.nombres),esc(c.dni),money(c.limiteCredito),money(c.saldoDeuda),c.habilitadoFiado?'<span class="tag">Habilitado</span>':'<span class="tag warn">No habilitado</span>',isAdmin?`<button class="mini-button" data-editcliente="${c.id}">Editar</button>`:'—'
  ]));
  $('#tablaVentas').innerHTML=table(['#','Fecha','Pago','Total','Estado','Acciones'],data.ventas.slice(0,40).map(v=>[
@@ -69,7 +69,7 @@ function renderInventarioRows(filter=''){
  const ps=data.productos.filter(p=>(p.nombre+' '+p.codigo+' '+p.categoria).toLocaleLowerCase().includes(t));
  return table(['Código','Producto','Categoría','Precio','Stock','Estado','Acción'],ps.map(p=>[
  esc(p.codigo),`<strong>${esc(p.nombre)}</strong>`,esc(p.categoria),money(p.precioVenta),p.stockActual,statusProducto(p),
- isAdmin?`<button class="mini-button" data-editproducto="${p.id}">Editar</button><button class="mini-button" data-ingreso="${p.id}">Reponer</button><button class="mini-button" data-baja="${p.id}">Dar de baja</button>`:'—'
+ isAdmin?`<button class="mini-button" data-editproducto="${p.id}">Editar</button><button class="mini-button" data-ingreso="${p.id}">Reponer</button><button class="mini-button" data-salida="${p.id}">Salida</button><button class="mini-button" data-baja="${p.id}">Dar de baja</button>`:'—'
  ]));
 }
 function selectProducts(){
@@ -98,13 +98,13 @@ function go(page){
  if(!$('#page-'+page))return;
  $('.page.current')?.classList.remove('current');$('#page-'+page).classList.add('current');
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- $('#tituloSeccion').textContent=({'dashboard':'Panel principal','ventas':'Punto de venta','inventario':'Inventario','producto':'Registrar producto','alertas':'Centro de alertas','clientes':'Clientes y fiado','reportes':'Reportes'})[page]||page;
- $('.sidebar').classList.remove('open');if(page==='ventas')$('#buscarVenta').focus();
+ $('#tituloSeccion').textContent=({'dashboard':'Panel principal','ventas':'Punto de venta','inventario':'Inventario','kardex':'Kardex de inventario','producto':'Registrar producto','alertas':'Centro de alertas','clientes':'Clientes y fiado','reportes':'Reportes'})[page]||page;
+ $('.sidebar').classList.remove('open');$('#menuToggle').setAttribute('aria-expanded','false');document.querySelectorAll('.nav-btn').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(page==='kardex')guard(cargarKardex);if(page==='ventas')$('#buscarVenta').focus();
 }
 window.go=go;
 async function guard(fn){try{await fn()}catch(e){toast(e.message||'Error inesperado',true);console.error(e);}}
 function clearProducto(){$('#formProducto').elements.stockActual.disabled=false;$('#formProducto').reset();$('#idProducto').value='';$('#headingProducto').textContent='Registrar producto';}
-function clearCliente(){$('#formCliente').reset();$('#clienteEditId').value='';}
+function clearCliente(){$('#formCliente').reset();$('#clienteEditId').value='';actualizarConsultaCliente();}
 function fv(form){return Object.fromEntries(new FormData(form).entries());}
 async function init(){
  const auth=await api('/api/yo');isAdmin=auth.rol.includes('ROLE_ADMIN');
@@ -112,8 +112,8 @@ async function init(){
  document.querySelectorAll('.admin-only').forEach(e=>{if(!isAdmin)e.style.display='none'});
  csrf=await api('/api/csrf'); await load();
 }
-document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
-$('#menuToggle').onclick=()=>$('.sidebar').classList.toggle('open');
+document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='producto')clearProducto();go(b.dataset.page)}));
+$('#menuToggle').onclick=()=>{if(matchMedia('(max-width:810px)').matches){const open=$('.sidebar').classList.toggle('open');$('#menuToggle').setAttribute('aria-expanded',String(open));}else{const closed=$('.app').classList.toggle('nav-hidden');$('#menuToggle').setAttribute('aria-expanded',String(!closed));}};
 $('#exitButton').onclick=()=>guard(async()=>{await api('/logout','POST');location.href='/login.html?logout'});
 $('#buscarInventario').addEventListener('input',e=>$('#tablaInventario').innerHTML=renderInventarioRows(e.target.value));
 $('#buscarVenta').addEventListener('input',selectProducts);
@@ -136,7 +136,7 @@ $('#registrarVenta').onclick=()=>guard(async()=>{
 });
 $('#formProducto').onsubmit=e=>{e.preventDefault();guard(async()=>{
  const f=fv(e.target);const id=$('#idProducto').value;
- const body={...f,precioCompra:Number(f.precioCompra),precioVenta:Number(f.precioVenta),stockActual:Number(f.stockActual),stockMinimo:Number(f.stockMinimo),fechaVencimiento:f.fechaVencimiento||null};
+ const body={...f,precioCompra:Number(f.precioCompra),precioVenta:Number(f.precioVenta),stockActual:Number(f.stockActual||0),stockMinimo:Number(f.stockMinimo),fechaVencimiento:f.fechaVencimiento||null};
  await api(id?'/api/productos/'+id:'/api/productos',id?'PUT':'POST',body);toast('Producto guardado correctamente');clearProducto();await load();go('inventario');
  });};
 $('#nuevoProducto').onclick=clearProducto;
@@ -151,7 +151,7 @@ $('#formAbono').onsubmit=e=>{e.preventDefault();guard(async()=>{
  await api('/api/clientes/'+f.cliente+'/abonos','POST',{monto:Number(f.monto),medioPago:f.medioPago});toast('Abono registrado correctamente');e.target.reset();await load();
  });};
 document.addEventListener('click',e=>{
- const b=e.target.closest('button[data-remove],button[data-attend],button[data-editproducto],button[data-ingreso],button[data-baja],button[data-editcliente],button[data-cancel]');if(!b)return;
+ const b=e.target.closest('button[data-remove],button[data-attend],button[data-editproducto],button[data-ingreso],button[data-salida],button[data-baja],button[data-editcliente],button[data-cancel]');if(!b)return;
  guard(async()=>{
  const d=b.dataset;
  if(d.remove){cart=cart.filter(i=>i.productoId!==Number(d.remove));renderCart();}
@@ -159,10 +159,41 @@ document.addEventListener('click',e=>{
  if(d.editproducto){const p=data.productos.find(v=>v.id===Number(d.editproducto));if(!p)return;
   clearProducto();$('#idProducto').value=p.id;const f=$('#formProducto');['codigo','nombre','categoria','proveedor','precioCompra','precioVenta','stockActual','stockMinimo','fechaVencimiento'].forEach(k=>f.elements[k].value=p[k]??'');f.elements.stockActual.disabled=true;$('#headingProducto').textContent='Editar producto';go('producto');}
  if(d.ingreso){const n=prompt('Unidades de mercadería que ingresan:','10');if(n===null)return;const cant=Number(n);if(!Number.isInteger(cant)||cant<=0)throw Error('Cantidad incorrecta');await api('/api/productos/'+d.ingreso+'/ingresos','POST',{cantidad:cant,motivo:'Reposición de inventario'});toast('Stock actualizado');await load();}
+ if(d.salida){const n=prompt("Unidades que salen por merma o retiro:");if(n===null)return;const cant=Number(n);if(!Number.isInteger(cant)||cant<=0)throw Error("Cantidad incorrecta");const motivo=prompt("Motivo de salida:");if(!motivo?.trim())return;await api("/api/productos/"+d.salida+"/salidas","POST",{cantidad:cant,motivo});toast("Salida registrada");await load();}
  if(d.baja){if(!confirm('¿Dar de baja este producto?'))return;await api('/api/productos/'+d.baja+'/baja','PATCH');toast('Producto desactivado');await load();}
- if(d.editcliente){const c=data.clientes.find(v=>v.id===Number(d.editcliente));if(!c)return;clearCliente();$('#clienteEditId').value=c.id;const f=$('#formCliente');['dni','nombres','telefono','limiteCredito'].forEach(k=>f.elements[k].value=c[k]??'');f.elements.habilitadoFiado.checked=c.habilitadoFiado;go('clientes');}
+ if(d.editcliente){const c=data.clientes.find(v=>v.id===Number(d.editcliente));if(!c)return;clearCliente();$('#clienteEditId').value=c.id;const f=$('#formCliente');['dni','nombres','telefono','limiteCredito'].forEach(k=>f.elements[k].value=c[k]??'');f.elements.habilitadoFiado.checked=c.habilitadoFiado;actualizarConsultaCliente();go('clientes');}
  if(d.cancel){const motivo=prompt('Motivo de anulación:');if(!motivo)return;await api('/api/ventas/'+d.cancel+'/anular','PATCH',{motivo});toast('Venta anulada; stock restituido');await load();}
  });
 });
 $('#descargaExcel').onclick=()=>toast('Descargando reporte Excel');
+let kResultado=null;
+async function cargarKardex(){const s=$('#kProducto'),prev=s.value;const ps=await api('/api/kardex/productos');s.innerHTML=ps.map(p=>`<option value="${p.id}">${esc(p.codigo+' · '+p.nombre+(p.activo?'':' (inactivo)'))}</option>`).join('');if(ps.some(p=>String(p.id)===prev))s.value=prev;await consultarKardex();}
+async function consultarKardex(){kResultado=null;$('#kStats').innerHTML='';$('#kTabla').textContent='';$('#kNota').textContent='';const id=$('#kProducto').value;if(!id)return;const q=new URLSearchParams();if($('#kDesde').value)q.set('desde',$('#kDesde').value);if($('#kHasta').value)q.set('hasta',$('#kHasta').value);const k=await api('/api/kardex/'+id+'?'+q);kResultado=k;$('#kStats').innerHTML=[['SALDO INICIAL',k.inicial],['ENTRADAS',k.entradas],['SALIDAS',k.salidas],['SALDO FINAL',k.saldo]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong><em>Unidades</em></div>`).join('');$('#kNota').textContent='Stock actual: '+k.stockActual+' unidades. '+(k.baseHistorica!==0?'Saldo previo reconstruido a partir del stock actual y movimientos registrados: '+k.baseHistorica+' unidades.':'');$('#kTabla').innerHTML=table(['Fecha','Tipo','Motivo','Entrada','Salida','Saldo'],k.filas.map(m=>[esc(m.fecha.replace('T',' ').slice(0,19)),esc(m.tipo),esc(m.motivo),m.entrada||'—',m.salida||'—',m.saldo]));}
+$('#kConsultar').onclick=()=>guard(consultarKardex);$('#kProducto').onchange=()=>guard(consultarKardex);$('#kLimpiar').onclick=()=>{$('#kDesde').value='';$('#kHasta').value='';guard(consultarKardex);};
+$('#exportKardex').onclick=()=>{if(!kResultado)return toast('Consulta un producto primero',true);const k=kResultado;const quote=v=>'"'+String(v??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';const rows=[['Fecha','Tipo','Motivo','Entrada','Salida','Saldo'],['','SALDO INICIAL','',0,0,k.inicial],...k.filas.map(m=>[m.fecha,m.tipo,m.motivo,m.entrada,m.salida,m.saldo]),['','TOTAL','',k.entradas,k.salidas,k.saldo]];const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(quote).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='kardex.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+let revisionConsultaCliente=0, ultimoAutocompletado=null;
+const mensajeConsultaCliente='DNI: RENIEC (8 dígitos). RUC: SUNAT (11 dígitos). Consulta mediante Decolecta.';
+function actualizarConsultaCliente(){
+ revisionConsultaCliente++;
+ const f=$('#formCliente'),doc=f.elements.dni.value.trim(),esDni=/^\d{8}$/.test(doc),esRuc=/^\d{11}$/.test(doc);
+ if(ultimoAutocompletado&&ultimoAutocompletado.doc!==doc&&f.elements.nombres.value===ultimoAutocompletado.nombre)f.elements.nombres.value='';
+ ultimoAutocompletado=null;
+ $('#autorizacionDni').checked=false;
+ $('#autorizacionDniBox').hidden=!esDni;$('#autorizacionDniBox').style.display=esDni?'flex':'none';
+ $('#consultaRuc').textContent=esDni?'Consultar DNI · RENIEC':esRuc?'Consultar RUC · SUNAT':'Consultar DNI / RUC';
+ $('#consultaEstado').textContent=mensajeConsultaCliente;
+}
+$('#formCliente').elements.dni.addEventListener('input',actualizarConsultaCliente);
+$('#consultaRuc').onclick=()=>guard(async()=>{
+ const f=$('#formCliente'),doc=f.elements.dni.value.trim(),esDni=/^\d{8}$/.test(doc),esRuc=/^\d{11}$/.test(doc);
+ if(!esDni&&!esRuc)throw Error('Ingresa un DNI de 8 dígitos o un RUC de 11 dígitos');
+ if(esDni&&!$('#autorizacionDni').checked)throw Error('Confirma la autorización del cliente para consultar el DNI');
+ const revision=revisionConsultaCliente,b=$('#consultaRuc');b.disabled=true;$('#consultaEstado').textContent='Consultando…';
+ try{
+  const x=await api('/api/clientes/'+(esDni?'consulta-dni':'consulta-ruc'),'POST',esDni?{dni:doc,autorizado:true}:{ruc:doc});
+  if(revision!==revisionConsultaCliente||f.elements.dni.value.trim()!==doc)return;
+  f.elements.nombres.value=x.nombres;ultimoAutocompletado={doc,nombre:x.nombres};
+  $('#consultaEstado').textContent=esDni?'Nombres y apellidos encontrados · RENIEC':[x.estado,x.condicion].filter(Boolean).join(' · ')||'Razón social encontrada';
+ }catch(e){if(revision===revisionConsultaCliente){$('#consultaEstado').textContent=e.message;throw e;}}finally{b.disabled=false;}
+});
 init().catch(e=>toast('Error al iniciar: '+e.message,true));

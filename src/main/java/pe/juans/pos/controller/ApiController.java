@@ -25,6 +25,7 @@ public class ApiController {
  @PutMapping("/productos/{id}") @PreAuthorize("hasRole('ADMIN')") public Producto editar(@PathVariable Long id,@Valid @RequestBody ProductoDTO x){return negocio.guardarProducto(x,id);}
  @PatchMapping("/productos/{id}/baja") @PreAuthorize("hasRole('ADMIN')") public Map<String,String> baja(@PathVariable Long id){negocio.bajaProducto(id);return Map.of("ok","Producto dado de baja");}
  @PostMapping("/productos/{id}/ingresos") @PreAuthorize("hasRole('ADMIN')") public Producto ingresar(@PathVariable Long id,@Valid @RequestBody AjusteDTO x){return negocio.ingresar(id,x);}
+ @PostMapping("/productos/{id}/salidas") @PreAuthorize("hasRole('ADMIN')") public Producto salida(@PathVariable Long id,@Valid @RequestBody AjusteDTO x){return negocio.salida(id,x);}
  @GetMapping("/clientes") public List<Cliente> clientes(){return clientes.findByActivoTrueOrderByNombresAsc();}
  @PostMapping("/clientes") @PreAuthorize("hasRole('ADMIN')") public Cliente crearCliente(@Valid @RequestBody ClienteDTO x){return negocio.guardarCliente(x,null);}
  @PutMapping("/clientes/{id}") @PreAuthorize("hasRole('ADMIN')") public Cliente editarCliente(@PathVariable Long id,@Valid @RequestBody ClienteDTO x){return negocio.guardarCliente(x,id);}

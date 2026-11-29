@@ -9,8 +9,8 @@ public class DatosDemo {
  @Bean CommandLineRunner cargarDemo(UsuarioRepository ur,ProductoRepository pr,ClienteRepository cr,PasswordEncoder encoder,
   @Value("${juans.demo.seed:false}") boolean demo){return args->{if(!demo)return;
    if(ur.count()==0){
-    Usuario a=new Usuario();a.username=" ";a.nombres=" ";a.rol=" ";a.passwordHash=encoder.encode(" ");ur.save(a);
-    Usuario b=new Usuario();b.username=" ";b.nombres="  ";b.rol=" ";b.passwordHash=encoder.encode(" ");ur.save(b);
+    Usuario a=new Usuario();a.username="admin";a.nombres="Administrador";a.rol="ADMIN";a.passwordHash=encoder.encode(System.getenv().getOrDefault("JUANS_ADMIN_PASSWORD","Admin123!"));ur.save(a);
+    Usuario b=new Usuario();b.username="vendedor";b.nombres="Vendedor";b.rol="VENDEDOR";b.passwordHash=encoder.encode(System.getenv().getOrDefault("JUANS_VENDEDOR_PASSWORD","Vendedor123!"));ur.save(b);
    }
    if(pr.count()==0){producto(pr,"P001","Arroz 1 kg","Abarrotes", "3.60","5.00",25,8,null);
     producto(pr,"P002","Leche evaporada","Lácteos","3.20","4.50",8,10,LocalDate.now().plusDays(4));

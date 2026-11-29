@@ -6,7 +6,7 @@ import java.time.*;
 public class Cliente {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY)
     public Long id;
-    @Column(unique=true,nullable=false,length=8) public String dni;
+    @Column(unique=true,nullable=false,length=11) public String dni;
     @Column(nullable=false) public String nombres;
     public String telefono;
     @Column(precision=10,scale=2) public BigDecimal limiteCredito=BigDecimal.ZERO;
