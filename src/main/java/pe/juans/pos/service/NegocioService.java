@@ -114,6 +114,6 @@ public class NegocioService {
  private void crearAlerta(Producto p,String tipo,String mensaje){if(!alertas.existsByIdProductoAndTipoAndEstado(p.id,tipo,"PENDIENTE")){
  Alerta a=new Alerta();a.idProducto=p.id;a.tipo=tipo;a.mensaje=mensaje;alertas.save(a);
  }}
- @Scheduled(cron="0 0 8 * * *",zone="America/Lima") @Transactional public void revisionDiaria(){for(Producto p:productos.findByActivoTrueOrderByNombreAsc())revisarProducto(p);}
+ @Scheduled(cron="${juans.alertas.cron:0 0 8 * * *}",zone="America/Lima") @Transactional public void revisionDiaria(){int revisados=0;for(Producto p:productos.findByActivoTrueOrderByNombreAsc()){revisarProducto(p);revisados++;}log.info("Tarea programada de alertas: productos revisados={}",revisados);}
  @Transactional public Alerta atender(Long id){Alerta a=alertas.findById(id).orElseThrow(()->new IllegalArgumentException("Alerta inexistente"));a.estado="ATENDIDA";a.fechaAtencion=LocalDateTime.now();a.idUsuarioAtencion=actor();return alertas.save(a);}
 }

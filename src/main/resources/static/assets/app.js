@@ -95,11 +95,11 @@ function renderCart(){
 }
 function calcularVuelto(){$('#vuelto').textContent=money(Math.max(0,Number($('#recibido').value||0)-totalCart()));}
 function go(page){
- if(!$('#page-'+page))return;
+ if(!$('#page-'+page)||(['monitoreo','mantenimiento'].includes(page)&&!isAdmin))return;
  $('.page.current')?.classList.remove('current');$('#page-'+page).classList.add('current');
  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- $('#tituloSeccion').textContent=({'dashboard':'Panel principal','ventas':'Punto de venta','inventario':'Inventario','kardex':'Kardex de inventario','producto':'Registrar producto','alertas':'Centro de alertas','clientes':'Clientes y fiado','reportes':'Reportes'})[page]||page;
- $('.sidebar').classList.remove('open');$('#menuToggle').setAttribute('aria-expanded','false');document.querySelectorAll('.nav-btn').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(page==='kardex')guard(cargarKardex);if(page==='ventas')$('#buscarVenta').focus();
+ $('#tituloSeccion').textContent=({'dashboard':'Panel principal','ventas':'Punto de venta','inventario':'Inventario','kardex':'Kardex de inventario','producto':'Registrar producto','alertas':'Centro de alertas','clientes':'Clientes y fiado','reportes':'Reportes','monitoreo':'Monitoreo del sistema','mantenimiento':'Mantenimiento del sistema'})[page]||page;
+ $('.sidebar').classList.remove('open');$('#menuToggle').setAttribute('aria-expanded','false');document.querySelectorAll('.nav-btn').forEach(b=>{if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});if(page==='kardex')guard(cargarKardex);if(page==='monitoreo')guard(cargarMonitor);if(page==='mantenimiento')guard(cargarMantenimiento);if(page==='ventas')$('#buscarVenta').focus();
 }
 window.go=go;
 async function guard(fn){try{await fn()}catch(e){toast(e.message||'Error inesperado',true);console.error(e);}}
@@ -196,4 +196,14 @@ $('#consultaRuc').onclick=()=>guard(async()=>{
   $('#consultaEstado').textContent=esDni?'Nombres y apellidos encontrados · RENIEC':[x.estado,x.condicion].filter(Boolean).join(' · ')||'Razón social encontrada';
  }catch(e){if(revision===revisionConsultaCliente){$('#consultaEstado').textContent=e.message;throw e;}}finally{b.disabled=false;}
 });
+function techStat(label,value,detail){return `<div class="stat"><small>${esc(label)}</small><strong>${esc(value)}</strong><em>${esc(detail)}</em></div>`;}
+async function cargarMonitor(){
+ const m=await api('/api/sistema/monitoreo'),mem=m.memoriaMaxMb?Math.round(100*m.memoriaMb/m.memoriaMaxMb):null,rate=m.peticiones?100*m.errores5xx/m.peticiones:0;
+ $('#monitorStats').innerHTML=[['SALUD',m.salud,'Actuator'],['BASE DE DATOS',m.baseDatos,'Conexión JDBC'],['TIEMPO MEDIO',m.promedioMs+' ms','Desde el inicio'],['MEMORIA JVM',mem===null?'N/D':mem+' %',m.memoriaMb+' MB de heap'],['PETICIONES HTTP',m.peticiones,'Desde el inicio'],['ERRORES 5XX',m.errores5xx,rate.toFixed(2)+' % del total'],['ERRORES 4XX',m.errores4xx,'Peticiones rechazadas'],['TIEMPO ACTIVO',Math.floor(m.uptimeSeg/60)+' min',m.hilos+' hilos JVM'],['VENTAS MEDIDAS',m.ventasMedidas,'Solicitudes exitosas'],['VENTA P95',m.ventasMedidas?m.ventaP95Ms+' ms':'Sin muestras','Media: '+m.ventaPromedioMs+' ms']].map(x=>techStat(...x)).join('');
+ $('#monitorInfo').textContent='Última lectura: '+new Date(m.fecha).toLocaleString('es-PE',{timeZone:'America/Lima'});
+ $('#monitorAvisos').innerHTML=table(['Indicador','Umbral operativo','Estado'],[['Salud / BD','UP',esc(m.salud==='UP'&&m.baseDatos==='UP'?'Normal':'Revisar')],['Latencia media','≤ 500 ms',m.peticiones===0?'Sin muestras':m.promedioMs<=500?'Normal':'Revisar'],['Heap JVM','< 80 %',mem===null?'Sin dato':mem<80?'Normal':'Revisar'],['Errores 5xx','< 5 %',rate<5?'Normal':'Revisar'],['Venta P95','≤ 2000 ms',m.ventasMedidas===0?'Sin muestras':m.ventaP95Ms<=2000?'Normal':'Revisar']]);
+}
+async function cargarMantenimiento(){const m=await api('/api/sistema/mantenimiento');$('#backupNow').disabled=!m.disponible;$('#backupStats').innerHTML=[['RESPALDO H2',m.disponible?'Disponible':'No aplica','Perfil activo'],['RETENCIÓN',m.retencion+' días','Copias antiguas'],['COPIAS REGISTRADAS',m.respaldos.length,'Archivos locales']].map(x=>techStat(...x)).join('');$('#backupTareas').innerHTML=table(['Tarea','Programación'],[['Revisión de inventario',esc(m.alertasCron)+' · America/Lima'],['Respaldo y retención',esc(m.cron)+' · America/Lima'],['Rotación de logs','Diaria o al llegar a 10 MB']]);$('#backupEstado').textContent=m.resultado;$('#backupTabla').innerHTML=table(['Archivo','Fecha (Lima)','Tamaño'],m.respaldos.map(x=>[esc(x.archivo),esc(new Date(x.fecha).toLocaleString('es-PE',{timeZone:'America/Lima'})),esc((x.bytes/1024).toFixed(1)+' KB')]));}
+$('#monitorRefresh').onclick=()=>guard(cargarMonitor);$('#backupRefresh').onclick=()=>guard(cargarMantenimiento);$('#backupNow').onclick=()=>guard(async()=>{const b=$('#backupNow');b.disabled=true;try{await api('/api/sistema/backup','POST');toast('Copia de seguridad generada');}finally{await cargarMantenimiento();}});
+setInterval(()=>{if(isAdmin&&$('#page-monitoreo').classList.contains('current'))guard(cargarMonitor);},15000);
 init().catch(e=>toast('Error al iniciar: '+e.message,true));

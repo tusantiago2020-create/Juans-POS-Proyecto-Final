@@ -13,7 +13,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 @Configuration
 @EnableMethodSecurity
@@ -29,7 +28,7 @@ public class SecurityConfig {
         CookieCsrfTokenRepository csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
         CsrfTokenRequestAttributeHandler handler = new CsrfTokenRequestAttributeHandler();
         http.csrf(c -> c.csrfTokenRepository(csrf).csrfTokenRequestHandler(handler))
-            .authorizeHttpRequests(a -> a.requestMatchers("/login.html", "/assets/**", "/api/csrf", "/error").permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(a -> a.requestMatchers("/login.html", "/assets/**", "/api/csrf", "/error").permitAll().requestMatchers("/actuator/**", "/api/sistema/**").hasRole("ADMIN").anyRequest().authenticated())
             .formLogin(f -> f.loginPage("/login.html").loginProcessingUrl("/login")
                 .defaultSuccessUrl("/", true).failureUrl("/login.html?error").permitAll())
             .logout(l -> l.logoutUrl("/logout").logoutSuccessUrl("/login.html?logout"))

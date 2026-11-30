@@ -34,17 +34,24 @@ public class MdcRequestFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         // Los hilos del servidor se reutilizan: jamás dejarlos con MDC de otro usuario.
         Map<String, String> previous = MDC.getCopyOfContextMap();
+        boolean fallo = false;
         try {
             MDC.put("requestId", UUID.randomUUID().toString());
             MDC.put("usuario", usuarioActual());
             MDC.put("operacion", tipoOperacion(request));
             chain.doFilter(request, response);
+        } catch (IOException | ServletException | RuntimeException e) {
+            fallo = true;
+            throw e;
         } finally {
             Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
             // El patrón de ruta no incluye IDs, datos de búsqueda ni parámetros.
             String ruta = pattern instanceof String ? (String) pattern : "/api/**";
             try {
-                log.info("Petición API método={} ruta={} estadoHTTP={}", request.getMethod(), ruta, response.getStatus());
+                int status = fallo ? 500 : response.getStatus();
+                if (status >= 500) log.error("Petición API método={} ruta={} estadoHTTP={}", request.getMethod(), ruta, status);
+                else if (status >= 400) log.warn("Petición API método={} ruta={} estadoHTTP={}", request.getMethod(), ruta, status);
+                else log.info("Petición API método={} ruta={} estadoHTTP={}", request.getMethod(), ruta, status);
             } finally {
                 if (previous == null) {
                     MDC.clear();
