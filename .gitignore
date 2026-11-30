@@ -1,0 +1,31 @@
+# Archivos compilados
+target/
+*.class
+
+# Base de datos
+datos/
+*.mv.db
+*.trace.db
+
+# Logs y respaldos
+logs/
+backups/
+*.log
+
+# Configuración privada
+.env
+.env.*
+application-local.properties
+application-local.yml
+
+# Entornos de desarrollo
+.idea/
+.vscode/
+.settings/
+.classpath
+.project
+*.iml
+
+# Archivos del sistema
+Thumbs.db
+.DS_Store
